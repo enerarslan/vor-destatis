@@ -1,49 +1,31 @@
 name: live record
 
-# Cron runs on UTC: 9:20 to 11:50 is 10:20 to 12:50 in German winter time and an hour later in summer.
-# On days without a release both commands end without writing anything.
+# Puts the hash of the record with a time stamp into a public log that the owner of the repository cannot edit.
+# The record itself is written elsewhere, see live.py.
 on:
-  schedule:
-    - cron: "20,50 9-11 1-7,26-31 * *"  # forecast
-    - cron: "20 14,16 1-7,26-31 * *"    # result, named again in COMMAND below
-  workflow_dispatch:                    # by hand if the schedule is late: a forecast, with the same time limit
+  push:
+    branches: [main]
+    paths: [live/record.jsonl]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   id-token: write
   attestations: write
 
-concurrency: live-record
-
 jobs:
-  record:
+  stamp:
     runs-on: ubuntu-latest
-    # live.py makes no forecast after 13:45. With this limit a started run is over by 13:55, before the release.
     timeout-minutes: 10
-    env:
-      COMMAND: ${{ github.event.schedule == '20 14,16 1-7,26-31 * *' && 'result' || 'forecast' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/attest@v4
+        with:
+          subject-path: live/record.jsonl
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: python live.py verify
-      - run: python live.py $COMMAND
-      - name: Commit the new line
-        id: commit
-        run: |
-          git add live/record.jsonl
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Live record: $COMMAND"
-          git push
-          echo "written=true" >> "$GITHUB_OUTPUT"
-      # Puts the hash of the record with a time stamp into a public log that the owner of the repository cannot edit.
-      - uses: actions/attest@v4
-        if: steps.commit.outputs.written == 'true'
-        with:
-          subject-path: live/record.jsonl

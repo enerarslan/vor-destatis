@@ -1,8 +1,10 @@
 """The live record: one forecast per release, written before 14:00 and never changed.
 
-python live.py forecast   on a release day until 13:45: append the forecast
-python live.py result     after a release: append the official figure and the error, or that the month was missed
+python live.py forecast   on a release day until 13:45: append the forecast, commit and push it
+python live.py result     after a release: the same with the official figure and the error, or that the month was missed
 python live.py verify     check the record against its git history
+
+The first two run on a normal computer: Destatis and IT.NRW do not answer requests from GitHub's servers.
 """
 import json
 import subprocess
@@ -140,7 +142,15 @@ def check_history(versions, days):
 
 
 def git(*arguments):
-    return subprocess.run(["git", "-C", HERE, *arguments], check=True, capture_output=True, encoding="utf-8").stdout
+    return subprocess.run(["git", "-C", HERE, *arguments], check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+
+
+def publish():
+    """Commit a new line and push. Without a new line, push what an earlier attempt could not send."""
+    if git("status", "--porcelain", "--", RECORD):
+        event = read_record(RECORD.read_text(encoding="utf-8"))[-1]
+        git("commit", "-q", "-m", f"Live record: {event['event']} for {event['month']}", "--", RECORD)
+    git("push", "-q")
 
 
 def verify():
@@ -158,3 +168,5 @@ if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         raise SystemExit(__doc__)
     commands[sys.argv[1]]()
+    if sys.argv[1] != "verify":
+        publish()

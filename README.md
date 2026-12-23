@@ -40,13 +40,15 @@ Das ist eine Rückrechnung. Jede einzelne Schätzung steht in [results/backtest.
 Der eigentliche Test beginnt jetzt: [live/record.jsonl](live/record.jsonl) ist leer und nimmt nur neue Monate auf. Die
 nächste Schnellschätzung, die für Dezember 2026, erscheint am 5. Januar 2027 um 14 Uhr.
 
-- An Veröffentlichungstagen schreibt ein GitHub-Workflow vormittags Uhrzeit, Länderraten, Quellen und Schätzung in eine neue
-  Zeile. Nachmittags folgt eine zweite Zeile mit der amtlichen Zahl und dem Fehler.
+- An Veröffentlichungstagen schreibt `python live.py forecast` vormittags Uhrzeit, Länderraten, Quellen und Schätzung in eine
+  neue Zeile und schickt sie zu GitHub. Nachmittags ergänzt `python live.py result` die amtliche Zahl und den Fehler.
+- Beides läuft auf einem normalen Rechner. Destatis und IT.NRW beantworten Abrufe von GitHub-Servern nicht.
 - Nach 13:45 Uhr, oder wenn die amtliche Zahl schon online ist, verweigert das Programm die Schätzung. Der Monat wird dann
   als verpasst eingetragen. Das gilt auch, wenn ein Land fehlt oder seine Meldung nicht eindeutig lesbar ist.
 - `python live.py verify` prüft in der Git-Historie, dass keine Zeile geändert und keine Schätzung zu spät eingetragen
-  wurde. Eine umgeschriebene Historie erkennt es nicht. Dagegen legt der Workflow zu jeder Zeile einen Zeitstempel in
-  einem öffentlichen Verzeichnis ab, das der Eigentümer des Repos nicht ändern kann.
+  wurde. Eine umgeschriebene Historie oder eine falsch gestellte Uhr erkennt es nicht. Dagegen legt ein GitHub-Workflow zu
+  jeder neuen Zeile einen Zeitstempel in einem öffentlichen Verzeichnis ab, das der Eigentümer des Repos nicht ändern kann.
+  Erst dieser Zeitstempel belegt, dass eine Schätzung vor 14 Uhr da war.
 
 ## Was das nicht sagt
 

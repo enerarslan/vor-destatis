@@ -1,5 +1,6 @@
 """The live record: nothing after the release, nothing changed later, nothing from the backtest."""
 import json
+import subprocess
 from datetime import date, datetime
 
 import pytest
@@ -57,6 +58,38 @@ def test_history_check_finds_changed_late_and_double_lines():
                      [(at("15:21"), line(result))]):
         with pytest.raises(SystemExit):
             live.check_history(versions, days)
+
+
+def test_publish_sends_only_the_record_and_retries_a_failed_push(tmp_path, monkeypatch):
+    def git(*arguments):
+        return subprocess.run(["git", *arguments], check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+
+    remote, copy = tmp_path / "remote", tmp_path / "copy"
+    record, other = copy / "live" / "record.jsonl", copy / "other.txt"
+    git("init", "-q", "--bare", "-b", "main", remote)
+    git("init", "-q", "-b", "main", copy)
+    for name, value in {"user.name": "test", "user.email": "test@example.invalid"}.items():
+        git("-C", copy, "config", name, value)
+    record.parent.mkdir()
+    record.write_text("", encoding="utf-8")
+    other.write_text("old", encoding="utf-8")
+    git("-C", copy, "add", ".")
+    git("-C", copy, "commit", "-q", "-m", "start")
+    git("-C", copy, "remote", "add", "origin", remote)
+    git("-C", copy, "push", "-q", "-u", "origin", "main")
+    monkeypatch.setattr(live, "HERE", copy)
+    monkeypatch.setattr(live, "RECORD", record)
+
+    record.write_text(line(FORECAST), encoding="utf-8", newline="\n")
+    other.write_text("new", encoding="utf-8")
+    remote.rename(tmp_path / "offline")
+    with pytest.raises(subprocess.CalledProcessError):
+        live.publish()
+    (tmp_path / "offline").rename(remote)
+    live.publish()
+    assert git("-C", remote, "show", "main:live/record.jsonl") == line(FORECAST)
+    assert git("-C", remote, "show", "main:other.txt") == "old"
+    assert git("-C", remote, "rev-list", "--count", "main").strip() == "2"
 
 
 def test_record_holds_no_backtest_months():
